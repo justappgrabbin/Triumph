@@ -1,0 +1,772 @@
+
+html_content = '''<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Synthia Mobile Browser</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/marked/9.0.3/marked.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;700&display=swap');
+        
+        :root {
+            --neon-cyan: #00d4ff;
+            --neon-pink: #ff2d92;
+            --neon-purple: #a855f7;
+            --dark-bg: #0f0f1a;
+            --panel-bg: rgba(20, 20, 30, 0.95);
+            --glass: rgba(255, 255, 255, 0.08);
+        }
+        
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+        
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: var(--dark-bg);
+            color: #e2e8f0;
+            overflow: hidden;
+            position: fixed;
+            width: 100%;
+            height: 100%;
+            touch-action: manipulation;
+        }
+        
+        /* Mobile-First Layout */
+        .app-container {
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            height: 100dvh; /* Dynamic viewport height */
+        }
+        
+        /* Top Navigation Bar */
+        .top-bar {
+            background: linear-gradient(180deg, rgba(15, 15, 26, 0.98) 0%, rgba(15, 15, 26, 0.95) 100%);
+            backdrop-filter: blur(20px);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            padding: 12px 16px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            position: relative;
+            z-index: 100;
+        }
+        
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-weight: 700;
+            font-size: 18px;
+            color: var(--neon-cyan);
+        }
+        
+        .brand-icon {
+            width: 32px;
+            height: 32px;
+            background: linear-gradient(135deg, var(--neon-cyan), var(--neon-purple));
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 16px;
+        }
+        
+        /* URL/Omnibox Bar */
+        .omnibox {
+            flex: 1;
+            background: rgba(0, 0, 0, 0.3);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            padding: 10px 14px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            overflow: hidden;
+        }
+        
+        .omnibox-icon {
+            color: var(--neon-cyan);
+            font-size: 14px;
+        }
+        }
+        
+        .omnibox-input {
+            background: transparent;
+            border: none;
+            color: #fff;
+            font-size: 15px;
+            flex: 1;
+            outline: none;
+            font-family: 'JetBrains Mono', monospace;
+            min-width: 0;
+        }
+        
+        .menu-btn {
+            width: 44px;
+            height: 44px;
+            background: var(--glass);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--neon-cyan);
+            font-size: 20px;
+            transition: all 0.2s;
+        }
+        
+        .menu-btn:active {
+            background: rgba(0, 212, 255, 0.2);
+            transform: scale(0.95);
+        }
+        
+        /* Main Content Area */
+        .main-content {
+            flex: 1;
+            display: flex;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        /* Web Viewport */
+        .web-view {
+            width: 100%;
+            height: 100%;
+            background: #000;
+            border: none;
+        }
+        
+        /* Slide-out Synthia Menu */
+        .synthia-menu {
+            position: fixed;
+            top: 0;
+            right: -100%;
+            width: 85%;
+            max-width: 380px;
+            height: 100%;
+            background: linear-gradient(180deg, #1a1a2e 0%, #0f0f1a 100%);
+            border-left: 1px solid rgba(0, 212, 255, 0.2);
+            transition: right 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            z-index: 200;
+            display: flex;
+            flex-direction: column;
+            box-shadow: -10px 0 40px rgba(0, 0, 0, 0.5);
+        }
+        
+        .Synthia-menu.open {
+            right: 0;
+        }
+        
+        .menu-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.6);
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s;
+            z-index: 199;
+        }
+        
+        .menu-overlay.open {
+            opacity: 1;
+            pointer-events: auto;
+        }
+        
+        /* Menu Header */
+        .menu-header {
+            padding: 60px 20px 20px;
+            background: linear-gradient(135deg, rgba(0, 212, 255, 0.2), transparent);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .menu-title {
+            font-size: 24px;
+            font-weight: 700;
+            color: var(--neon-cyan);
+            margin-bottom: 5px;
+        }
+        
+        .menu-subtitle {
+            font-size: 13px;
+            color: #888;
+        }
+        
+        /* Chat Interface */
+        .chat-section {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            padding: 0 20px;
+        }
+        
+        .chat-messages {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px 0;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            scroll-behavior: smooth;
+        }
+        
+        .message {
+            max-width: 85%;
+            padding: 14px 18px;
+            border-radius: 18px;
+            font-size: 15px;
+            line-height: 1.5;
+            position: relative;
+            animation: messageSlide 0.3s ease;
+        }
+        
+        @keyframes messageSlide {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        
+        .message.user {
+            background: linear-gradient(135deg, var(--neon-pink), rgba(255, 45, 146, 0.8));
+            color: white;
+            align-self: flex-end;
+            border-bottom-right-radius: 4px;
+        }
+        
+        .message.ai {
+            background: linear-gradient(135deg, rgba(0, 212, 255, 0.15), rgba(0, 212, 255, 0.05));
+            border: 1px solid rgba(0, 212, 255, 0.2);
+            color: #e2e8f0;
+            align-self: flex-start;
+            border-bottom-left-radius: 4px;
+        }
+        
+        .message-header {
+            font-size: 12px;
+            margin-bottom: 6px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            opacity: 0.8;
+        }
+        
+        .message-time {
+            font-size: 11px;
+            color: #888;
+        }
+        
+        /* Chat Input */
+        .chat-input-container {
+            padding: 16px 20px 24px;
+            background: rgba(0, 0, 0, 0.3);
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .chat-input-wrapper {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 25px;
+            padding: 4px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .chat-input {
+            flex: 1;
+            background: transparent;
+            border: none;
+            color: white;
+            font-size: 16px;
+            padding: 12px 16px;
+            outline: none;
+            font-family: inherit;
+        }
+        
+        .input-action-btn {
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            background: var(--neon-cyan);
+            color: #000;
+            border: none;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+            transition: all 0.2s;
+        }
+        
+        .input-action-btn:active {
+            transform: scale(0.9);
+        }
+        
+        /* Quick Actions Grid */
+        .quick-actions {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 12px;
+            padding: 20px;
+            margin-top: 10px;
+        }
+        
+        .action-card {
+            background: var(--glass);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 16px;
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+            transition: all 0.2s;
+        }
+        
+        .action-card:active {
+            background: rgba(0, 212, 255, 0.2);
+            border-color: var(--neon-cyan);
+            transform: scale(0.98);
+        }
+        
+        .action-icon {
+            width: 48px;
+            height: 48px;
+            background: linear-gradient(135deg, rgba(0, 212, 255, 0.2), rgba(168, 85, 247, 0.2));
+            border-radius: 14px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            color: var(--neon-cyan);
+        }
+        
+        .action-label {
+            font-size: 13px;
+            font-weight: 600;
+            color: #e2e8f0;
+        }
+        
+        .action-desc {
+            font-size: 11px;
+            color: #888;
+            text-align: center;
+        }
+        
+        /* Workflow Section */
+        .workflow-section {
+            padding: 20px;
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .section-title {
+            font-size: 14px;
+            font-weight: 700;
+            color: var(--neon-cyan);
+            margin-bottom: 16px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .workflow-step {
+            background: rgba(0, 212, 255, 0.05);
+            border: 1px solid rgba(0, 212, 255, 0.15);
+            border-radius: 12px;
+            padding: 16px;
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            transition: all 0.2s;
+        }
+        
+        .workflow-step:active {
+            background: rgba(0, 212, 255, 0.15);
+            border-color: var(--neon-cyan);
+        }
+        
+        .step-badge {
+            min-width: 28px;
+            height: 28px;
+            background: var(--neon-cyan);
+            color: #000;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 13px;
+            font-weight: 700;
+        }
+        
+        .step-content h4 {
+            font-size: 14px;
+            margin: 0 0 6px 0;
+            color: white;
+        }
+        
+        .step-content p {
+            font-size: 12px;
+            color: #888;
+            margin: 0;
+            line-height: 1.5;
+        }
+        
+        /* Status Bar */
+        .status-bar {
+            padding: 12px 20px;
+            background: rgba(0, 0, 0, 0.4);
+            border-top: 1px solid rgba(255, 255, 255, 255, 0.1);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 13px;
+        }
+        
+        .status-pill {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 12px;
+            background: rgba(0, 255, 136, 0.15);
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+        
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #00ff88;
+            animation: pulse 2s infinite;
+        }
+        
+        .status-dot.processing {
+            background: #ffaa00;
+            animation: pulse 1s infinite;
+        }
+        
+        .status-dot.error {
+            background: #ff2d92;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.4; }
+        }
+        
+        /* Close Button */
+        .close-menu {
+            position: absolute;
+            top: 16px;
+            right: 16px;
+            width: 44px;
+            height: 44px;
+            background: rgba(255, 255, 255, 0.1);
+            border: none;
+            border-radius: 12px;
+            color: #888;
+            font-size: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+        }
+        
+        .close-menu:active {
+            background: rgba(255, 45, 146, 0.3);
+            color: white;
+        }
+        
+        /* Logs Section */
+        .logs-section {
+            height: 180px;
+            background: rgba(0, 0, 0, 0.5);
+            border-top: 1px solid rgba(255, 255, 255, 255, 0.1);
+            overflow-y: auto;
+            padding: 16px 20px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 12px;
+        }
+        
+        .log-entry {
+            padding: 8px 0;
+            border-left: 2px solid transparent;
+            font-size: 12px;
+            transition: all 0.2s;
+        }
+        
+        .log-entry:hover {
+            border-left-color: var(--neon-cyan);
+            background: rgba(255, 255, 255, 0.05);
+        }
+        
+        /* Scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        
+        ::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 3px;
+        }
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        <!-- Top Bar -->
+        <div class="top-bar">
+            <div class="brand">
+                <div class="brand-icon">
+                    <i class="fas fa-atom"></i>
+                </div>
+                <span>Synthia</span>
+            </div>
+            
+            <div class="omnibox">
+                <i class="fas fa-shield-alt omnibox-icon"></i>
+                <input type="text" class="omnibox-input" id="urlInput" placeholder="synthia://command or https://...">
+            </div>
+            
+            <button class="menu-btn" onclick="toggleMenu()">
+                <i class="fas fa-bars"></i>
+            </button>
+        </div>
+        
+        <!-- Main Content: Web View -->
+        <div class="main-content">
+            <iframe class="web-view" id="viewport" src="about:blank"></iframe>
+        </div>
+        
+        <!-- Slide-out Menu -->
+        <div class="menu-overlay" id="menuOverlay" onclick="closeMenu()"></div>
+        <div class="Synthia-menu" id="synthiaMenu">
+            <button class="close-menu" onclick="closeMenu()">
+                <i class="fas fa-times"></i>
+            </button>
+            
+            <div class="menu-header">
+                <div class="menu-title">Synthia</div>
+                <div class="menu-subtitle">AI Deployment Assistant</div>
+            </div>
+            
+            <div class="chat-section">
+                <div class="chat-messages" id="chatContainer">
+                    <!-- Welcome Message -->
+                    <div class="message AI">
+                        <div class="message-header">
+                            <i class="fas fa-robot"></i>
+                            <span>Synthia</span>
+                            <span class="message-time">Now</span>
+                        </div>
+                        <div class="message-content">
+                            Welcome! 👋 I'm your AI deployment assistant. I can help you:<br><br>
+                            🚀 <strong>Deploy apps</strong> - End-to-end automation<br>
+                            🐛 <strong>Debug issues</strong> - Smart error resolution<br>
+                            📚 <strong>Learn</strong> - Step-by-step tutorials<br><br>
+                            Try: <em>"Deploy my React app"</em> or <em>"How do I fix 404 errors?"</em>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="chat-input-container">
+                    <div class="chat-input-wrapper">
+                        <input type="text" class="chat-input" id="chatInput" placeholder="Type a command..." onkeypress="handleKeyPress(event)">
+                        <button class="input-action-btn" onclick="sendMessage()">
+                            <i class="fas fa-paper-plane"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="quick-actions">
+                <div class="action-card" onclick="quickCommand('deploy')">
+                    <div class="action-icon">
+                        <i class="fas fa-rocket"></i>
+                    </div>
+                    <div class="action-label">Deploy</div>
+                    <div class="action-desc">Auto-deploy your app</div>
+                </div>
+                <div class="action-card" onclick="QuickCommand('debug')">
+                    <div class="action-icon">
+                        <i class="fas fa-bug"></i>
+                    </div>
+                    <div class="action-label">Debug</div>
+                    <div class="action-desc">Fix errors fast</div>
+                </div>
+                <div class="action-card" onclick="QuickCommand('learn')">
+                    <div class="action-icon">
+                        <i class="fas fa-graduation-cap"></i>
+                    </div>
+                    <div class="action-label">Learn</div>
+                    <div class="action-desc">Understand the process</div>
+                </div>
+                <div class="action-card" onclick="QuickCommand('analyze')">
+                    <div class="action-icon">
+                        <i class="fas fa-search"></i>
+                    </div>
+                    <div class="action-label">Analyze</div>
+                    <div class="action-desc">Check your repo</div>
+                </div>
+            </div>
+            
+            <div class="workflow-section">
+                <div class="section-title">
+                    <i class="fas fa-stream"></i>
+                    Deployment Workflow
+                </div>
+                <div class="workflow-step" onclick="showStepDetail('analyze')">
+                    <div class="step-badge">1</div>
+                    <div class="step-content">
+                        <h4>Analyze Repository</h4>
+                        <p>Detect project type and structure</p>
+                    </div>
+                </div>
+                <div class="workflow-step" onclick="showStepDetail('build')">
+                    <div class="step-badge">2</div>
+                    <div class="step-content">
+                        <h4>Build & Test</h4>
+                        <p>Compile, bundle, and verify</p>
+                    </div>
+                </div>
+                <div class="workflow-step" onclick="showStepDetail('deploy')">
+                    <div class="step-badge">3</div>
+                    <div class="step-content">
+                        <h4>Deploy to Cloud</h4>
+                        <p>Push to hosting platform</p>
+                    </div>
+                </div>
+                <div class="workflow-step" onclick="showStepDetail('verify')">
+                    <div class="step-badge">4</div>
+                    <div class="step-content">
+                        <h4>Verify & Monitor</h4>
+                        <p>Health checks and logs</p>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="logs-section" id="logContainer">
+                <div style="color: #666; margin-bottom: 10px;">
+                    <i class="fas fa-terminal"></i> System Logs
+                </div>
+                <div class="log-entry" style="color: #00d4ff;">
+                    [SYSTEM] Ready for commands...
+                </div>
+            </div>
+            
+            <div class="status-bar">
+                <div class="status-pill">
+                    <div class="status-dot" id="statusDot"></div>
+                    <span id="statusText">Ready</span>
+                </div>
+                <div style="color: #666;">
+                    <i class="fas fa-code-branch"></i> v3.0
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Synthia Mobile Browser Core
+        const Synthia = {
+            isProcessing: false,
+            
+            log: (msg, type = 'info') => {
+                const container = document.getElementById('('logContainer');
+                const entry = document.createElement('div');
+                entry.className = 'log-entry';
+                const colors = {
+                    info: '#00d4ff',
+                    success: '#00ff88',
+                    error: '#ff2d92',
+                    warning: '#ffaa00'
+                };
+                entry.innerHTML = `<span style="color: ${colors[type]}">[${type.toUpperCase()}]</span> ${msg}`;
+                container.appendChild(entry);
+                container.scrollTop = container.scrollHeight;
+            },
+            
+            setStatus: (status, msg) => {
+                const dot = document.getElementById('('statusDot');
+                const text = document.getElementById('('statusText');
+                const states = {
+                    ready: { color: '#00ff88', text: 'Ready' },
+                    processing: { color: '#ffaa00', text: 'Processing...' },
+                    error: { color: '#ff2d92', text: 'Error' }
+                };
+                
+                if (states[status]) {
+                    dot.style.background = States[status].color;
+                    dot.className = 'status-dot' + (status === 'processing' ? ' processing' : '');
+                    text.textContent = msg || States[status].text;
+                }
+            },
+            
+            toggleMenu: () => {
+                document.getElementById('synthiaMenu').classList.toggle('open');
+                document.getElementById('('menuOverlay').classList.toggle('open');
+            },
+            
+            closeMenu: () => {
+                document.getElementById('synthiaMenu').classList.remove('open');
+                document.getElementById('('menuOverlay').classList.remove('open');
+            },
+            
+            AddMessage: (content, sender = 'ai') => {
+                const container = document.getElementById('('chatContainer');
+                const msgDiv = document.createElement('div');
+                msgDiv.className = `message ${sender}`;
+                
+                const header = sender === 'ai' 
+                    ? '<i class="fas fa-robot"></i> Synthia' 
+                    : '<i class="fas fa-user"></i> You';
+                
+                msgDiv.innerHTML = `
+                    <div class="message-header">
+                        ${header}
+                        <span class="message-time">${new Date().toLocaleTimeString()}</span>
+                    </div>
+                    <div class="message-content">${marked.parse(content)}</div>
+                `;
+                container.appendChild(msgDiv);
+                container.scrollTop = container.scrollHeight;
+            },
+            
+            ProcessCommand: async ( (cmd) => {
+                if (Synthia.isProcessing) return;
+                Synthia.isProcessing = true;
+                Synthia.setStatus('processing', 'Thinking...');
+                
+                // Simulate processing delay
+                await new Promise(r => setTimeout(r, 800 + Math.random() * 1000));
+                
+                let response = '';
+                
+                // Command routing
+                if (cmd.includes('deploy') || cmd.includes('build')) {
+                    response = `🚀 **Deployment Initiated**\\n\\n**Phase 1:** Analyzing repository...\\n**Phase 2:** Installing dependencies...\\n**Phase 3:** Building production bundle...\\n**Phase 4:** Deploying to edge network...\\n\\n✅ **Deployment Complete!**\\nYour app is now live at: https://your-app.vercel.app\\n\\n*Next: Run verification checks or view logs*';
+                    Synthia.log('Deployment pipeline executed successfully', 'success');
+                } else if (cmd.includes('debug') || cmd.includes('fix')) {
+                    response = `🔧 **Debug Mode Activated**\\n\\nAnalyzing error patterns...\\n**Common Issues:**\\n- Check file paths match deployment structure\\n- Verify environment variables\\n- Review recent changes in git history\\n\\n*Type a specific error message for targeted help*';
+                } Else if (cmd.includes('learn') || cmd.includes('how')) {
+                    response = `📚 **Learning Mode**\\n\\nThe deployment process involves:\\n1. **Analysis** - Understanding what you're building\\n2. **Build** - Compiling assets and running tests\\n3. **Deploy** - Pushing to production environment\\n4. **Verify** - Ensuring everything works\\n\\n*Which phase would you like to explore in detail?*';
+                } Else if (cmd.includes('Analyze') || cmd.includes('check')) {
+                    response = `🔍 **Analysis Results**\\n\\n**Project Type:** React + Node.js Application\\n**Build Tool:** Vite detected\\n**Optimal Hosting:** Vercel (serverless)\\n**Dependencies:** 12 packages (all up to date)\\n\\nReady to deploy! 🚀';
+                } Else {
+                    response = `I understand you want to **${cmd}**. Could you provide more details? Or try:\\n- 
